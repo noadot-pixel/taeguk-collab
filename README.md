@@ -9,6 +9,8 @@ wplace.live 얼라이언스가 **자기 서버 한 대에 직접 띄워 쓰는**
   밴·탈퇴·역할 회수 시 토큰을 회수하고 접속을 끊습니다.
 - **백업**(`scripts/backup.sh`): 매시간, 무결성 검사 후 보관.
 
+원본 Caelestis에서 무엇을 왜 바꿨는지는 [docs/MODIFICATIONS.md](docs/MODIFICATIONS.md)에 정리돼 있습니다.
+
 ## 작동 방식
 
 ```
