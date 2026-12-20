@@ -1,0 +1,46 @@
+import type { PixelRect } from './geometry.js'
+import { notifyListeners } from './listeners.js'
+import { isProfileEnabled, recordProfileCounter } from './profile.js'
+
+/** The image a `drawImage` call copied and the destination rectangle it landed in. */
+export interface CanvasDraw extends PixelRect {
+  readonly source: unknown
+}
+
+type CanvasWriteListener = (
+  canvas: object,
+  dirty: PixelRect | null,
+  draw: CanvasDraw | null,
+) => void
+
+const listeners = new Set<CanvasWriteListener>()
+
+/** Observe page-owned pixel canvas writes after the native operation succeeds. */
+export const onCanvasWrite = (listener: CanvasWriteListener): (() => void) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** Publish a successful observed canvas write; count known integer rectangles within canvas bounds. */
+export const announceCanvasWrite = (
+  canvas: { readonly width: number; readonly height: number },
+  dirty: PixelRect | null = null,
+  draw: CanvasDraw | null = null,
+): void => {
+  recordProfileCounter('canvas:observed writes')
+  if (
+    isProfileEnabled() &&
+    dirty !== null &&
+    [dirty.x, dirty.y, dirty.width, dirty.height].every(Number.isInteger)
+  ) {
+    const left = Math.max(0, Math.min(dirty.x, dirty.x + dirty.width))
+    const top = Math.max(0, Math.min(dirty.y, dirty.y + dirty.height))
+    const right = Math.min(canvas.width, Math.max(dirty.x, dirty.x + dirty.width))
+    const bottom = Math.min(canvas.height, Math.max(dirty.y, dirty.y + dirty.height))
+    recordProfileCounter(
+      'canvas:written pixels',
+      Math.max(0, right - left) * Math.max(0, bottom - top),
+    )
+  }
+  notifyListeners(listeners, 'canvas write observer failed', canvas, dirty, draw)
+}

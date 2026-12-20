@@ -1,0 +1,52 @@
+/**
+ * Content-addressed blob storage over R2 or any portable object store.
+ *
+ * Use-case shaped rather than a generic object-store wrapper: every method exists because
+ * something in this system needs exactly it, so no provider's assumptions leak through.
+ */
+
+/**
+ * Blobs are segregated by kind: template chunks, original template sources, mirrored canvas
+ * tiles, derived products, archives, and operator branding. Tile garbage collection never scans
+ * the other namespaces. Archives carry the namespaces in this order: append a new one, never
+ * insert it.
+ */
+export const BLOB_NAMESPACES = [
+  'branding',
+  'chunks',
+  'sources',
+  'archives',
+  'tiles',
+  'derived',
+] as const
+
+export type BlobNamespace = (typeof BLOB_NAMESPACES)[number]
+
+export interface BlobListPage {
+  /** Keys relative to the requested namespace, in the object store's stable listing order. */
+  readonly keys: readonly string[]
+  /** Opaque continuation token. Absent when the namespace scan is complete. */
+  readonly cursor?: string
+}
+
+export interface BlobStore {
+  /** Store one relative key. Tile keys may include an internal generation suffix. */
+  put(namespace: BlobNamespace, key: string, bytes: Uint8Array): Promise<void>
+
+  get(namespace: BlobNamespace, key: string): Promise<Uint8Array | null>
+
+  /** Delete these content-addressed objects after the SQL store has proved they are unreferenced. */
+  delete(namespace: BlobNamespace, keys: readonly string[]): Promise<void>
+
+  /**
+   * Which of these hashes the store already holds.
+   *
+   * This exists for the hash-first tile offer: a client names the tiles it has just fetched and the
+   * server replies with the subset it actually wants uploaded. Asking one hash at a time would turn
+   * a single cheap round trip into dozens.
+   */
+  hasAll(namespace: BlobNamespace, hashes: readonly string[]): Promise<ReadonlySet<string>>
+
+  /** One bounded namespace page. The cursor is opaque and may only be passed back to this method. */
+  list(namespace: BlobNamespace, options: { cursor?: string; limit: number }): Promise<BlobListPage>
+}

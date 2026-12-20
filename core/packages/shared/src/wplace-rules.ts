@@ -1,0 +1,176 @@
+/**
+ * Wplace's painting economy: levels, charges, flags and droplets.
+ *
+ * The level formula is in no client code; it reproduces a live `/me` reading to the last digit
+ * (1,080,239 pixels → level 916.5015599211556). The other rules are Wplace's own words in its
+ * client: "+2 max. charge/level", "You gain 1 droplet per pixel painted and 500 Droplets per
+ * level", and a flag's "when painting in regions where you own the corresponding flag, you recover
+ * 10% of the charges spent". The store prices are the client's store, and a level-1 account that
+ * has never painted holds 60 charges at most.
+ */
+
+const LEVEL_SCALE_PIXELS = 30
+const LEVEL_EXPONENT = 0.65
+/** Absorbs floating-point error in the inverse, so a whole threshold doesn't round up a pixel. */
+const THRESHOLD_EPSILON = 1e-6
+
+/** How long one charge takes to come back: `/me` reports `charges.cooldownMs` as this. */
+export const CHARGE_COOLDOWN_MS = 30_000
+/** Max charges each level adds. */
+export const MAX_CHARGES_PER_LEVEL = 2
+export const DROPLETS_PER_LEVEL = 500
+export const DROPLETS_PER_PIXEL = 1
+/** The share of charges spent in a region that its flag gives back. */
+export const FLAG_RECOVERY = 0.1
+/** Charges to paint at once for the flag to give one back: it rounds each refund down. */
+export const FLAG_BATCH = Math.round(1 / FLAG_RECOVERY)
+/** Max charges of a level-1 account that has never painted. */
+export const STARTING_MAX_CHARGES = 60
+/** The store's packs: droplets each costs and charges each adds. */
+export const PAINT_CHARGES_PACK = { droplets: 500, charges: 30 } as const
+export const MAX_CHARGES_PACK = { droplets: 500, charges: 5 } as const
+export const FLAG_DROPLETS = 20_000
+/** A day of charges, 2,880: the max charges that hold a whole day away from Wplace. */
+export const DAY_OF_CHARGES = (24 * 60 * 60 * 1000) / CHARGE_COOLDOWN_MS
+/**
+ * More pixels than one account paints in 100 years on the droplets it earns: painting every
+ * charge with a flag and spending every earned droplet on paint charges takes 103 years for these.
+ */
+export const MOST_PIXELS_PAINTED = 130_000_000
+/** Wplace paints any template pixel at least this opaque. */
+export const WPLACE_OPAQUE_ALPHA = 16
+
+/** The fractional level `pixels` painted reach. */
+export const levelAt = (pixels: number): number =>
+  1 + (Math.max(0, pixels) / LEVEL_SCALE_PIXELS) ** LEVEL_EXPONENT
+
+/** The fewest pixels painted that reach `level`. */
+export const pixelsForLevel = (level: number): number =>
+  Math.max(
+    0,
+    Math.ceil(
+      LEVEL_SCALE_PIXELS * Math.max(0, level - 1) ** (1 / LEVEL_EXPONENT) - THRESHOLD_EPSILON,
+    ),
+  )
+
+/**
+ * Pixels one charge paints. Painted FLAG_BATCH at a time, a flag gives back a tenth of every
+ * charge, and the charges it gives back paint too, so one charge goes 1 / 0.9 pixels.
+ */
+export const pixelsPerCharge = (flag: boolean): number => (flag ? 1 / (1 - FLAG_RECOVERY) : 1)
+
+/**
+ * What a painter buys with the droplets they earn:
+ * - `none`: nothing.
+ * - `charges`: paint charges only.
+ * - `realistic`: a flag if they don't own one, then max charges up to a day's worth, then paint charges.
+ * - `optimal`: paint charges, after a flag if buying one first gets there sooner.
+ */
+export type DropletSpend = 'none' | 'charges' | 'realistic' | 'optimal'
+
+/** What a spending painter buys before paint charges: a flag, then max charges up to a goal. */
+interface Plan {
+  readonly flag: boolean
+  readonly maxCharges: number
+}
+
+const PLANS = {
+  charges: { flag: false, maxCharges: 0 },
+  realistic: { flag: true, maxCharges: DAY_OF_CHARGES },
+} as const satisfies Record<Exclude<DropletSpend, 'none' | 'optimal'>, Plan>
+const FLAG_FIRST: Plan = { flag: true, maxCharges: 0 }
+const PRICES = {
+  flag: FLAG_DROPLETS,
+  maxCharges: MAX_CHARGES_PACK.droplets,
+  charges: PAINT_CHARGES_PACK.droplets,
+} as const
+/** Charges count in tenths, the flag's refund, so whole charges stay exact. */
+const TENTHS = 10
+const tenthsPerPixel = (flag: boolean): number =>
+  flag ? Math.round((1 - FLAG_RECOVERY) * TENTHS) : TENTHS
+
+/**
+ * The charges one painter waits for while painting `pixels` more, from `painted` already painted.
+ * They start with no droplets or saved charges, spend droplets by `spend` as soon as they can
+ * afford the next buy, and paint bought charges at once, so those only shorten the wait. Painted
+ * where they own the flag, or where they buy it, a pixel takes 0.9 of a charge. `maxCharges` is
+ * what they hold now, by default what their level gives with none bought. A plan that spends
+ * steps through every level up, so it takes about a millisecond per 10,000 levels.
+ */
+export const chargesToWait = (pixels: number, start: Start & { spend: DropletSpend }): number => {
+  if (start.spend === 'none') return (pixels * tenthsPerPixel(start.flag)) / TENTHS
+  const tenths =
+    start.spend === 'optimal'
+      ? Math.min(wait(pixels, start, PLANS.charges), wait(pixels, start, FLAG_FIRST))
+      : wait(pixels, start, PLANS[start.spend])
+  return tenths / TENTHS
+}
+
+/** The max charges a level gives an account that has bought none. */
+export const maxChargesAt = (level: number): number =>
+  STARTING_MAX_CHARGES + MAX_CHARGES_PER_LEVEL * (Math.floor(level) - 1)
+
+interface Start {
+  readonly painted: number
+  readonly flag: boolean
+  readonly maxCharges?: number | undefined
+}
+
+/** The wait, in tenths of a charge. */
+const wait = (pixels: number, start: Start, plan: Plan): number => {
+  const packTenths = PAINT_CHARGES_PACK.charges * TENTHS
+  const { painted } = start
+  const end = painted + pixels
+  let total = painted
+  let level = Math.floor(levelAt(painted))
+  let nextLevel = pixelsForLevel(level + 1)
+  let maxCharges = start.maxCharges ?? maxChargesAt(level)
+  let flag = start.flag
+  let droplets = 0
+  let spent = 0
+  let bought = 0
+  let waited = 0
+  while (total < end) {
+    const next =
+      plan.flag && !flag ? 'flag' : maxCharges < plan.maxCharges ? 'maxCharges' : 'charges'
+    if (droplets >= PRICES[next]) {
+      droplets -= PRICES[next]
+      if (next === 'flag') flag = true
+      else if (next === 'maxCharges') maxCharges += MAX_CHARGES_PACK.charges
+      else bought += packTenths
+      continue
+    }
+    // Paint to the next level up or the end, or, saving for a flag or max charges, to where the
+    // droplets pay for it. Paint charges are bought along the run, each once its droplets are in,
+    // after the pixel that earns them. A pixel waits for every charge spent so far, less those
+    // bought before it, so the longest waits are the run's last pixel and the pixel before its
+    // last pack: 500 pixels cost more than the 30 charges they buy.
+    const pixelTenths = tenthsPerPixel(flag)
+    const run = Math.min(
+      end - total,
+      nextLevel - total,
+      next === 'charges' ? Infinity : PRICES[next] - droplets,
+    )
+    const packs =
+      next === 'charges'
+        ? Math.floor((droplets + (run - 1) * DROPLETS_PER_PIXEL) / PRICES.charges)
+        : 0
+    if (packs > 0) {
+      const lastPackPixel = (packs * PRICES.charges - droplets) / DROPLETS_PER_PIXEL
+      const boughtBefore = bought + (packs - 1) * packTenths
+      waited = Math.max(waited, spent + lastPackPixel * pixelTenths - boughtBefore)
+    }
+    spent += run * pixelTenths
+    bought += packs * packTenths
+    droplets += run * DROPLETS_PER_PIXEL - packs * PRICES.charges
+    waited = Math.max(waited, spent - bought)
+    total += run
+    if (total === nextLevel) {
+      level++
+      nextLevel = pixelsForLevel(level + 1)
+      maxCharges += MAX_CHARGES_PER_LEVEL
+      droplets += DROPLETS_PER_LEVEL
+    }
+  }
+  return waited
+}

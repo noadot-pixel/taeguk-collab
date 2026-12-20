@@ -1,0 +1,83 @@
+{
+  "name": "@caelestis/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "svelte": "./dist/index.js",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./elements": {
+      "types": "./dist/elements/index.d.ts",
+      "default": "./dist/elements/index.js"
+    },
+    "./studio": {
+      "types": "./dist/studio/index.d.ts",
+      "default": "./dist/studio/index.js"
+    },
+    "./ditherette": {
+      "types": "./dist/studio/process.d.ts",
+      "default": "./dist/studio/process.js"
+    },
+    "./appearance": {
+      "types": "./dist/appearance/values.d.ts",
+      "default": "./dist/appearance/values.js"
+    },
+    "./marker-draw": {
+      "types": "./dist/appearance/marker-draw.d.ts",
+      "default": "./dist/appearance/marker-draw.js"
+    },
+    "./styles": {
+      "svelte": "./dist/styles.js",
+      "types": "./dist/styles.d.ts",
+      "default": "./dist/styles.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "default": "./dist/theme.js"
+    },
+    "./motion": {
+      "types": "./dist/foundations/motion.d.ts",
+      "default": "./dist/foundations/motion.js"
+    },
+    "./progress-history": {
+      "types": "./dist/progress/history/index.d.ts",
+      "default": "./dist/progress/history/index.js"
+    },
+    "./pixel-grid.css": "./dist/pixel-grid.css"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "svelte-package --input src --output dist && vite build",
+    "check": "svelte-check --tsgo --tsconfig ./tsconfig.check.json",
+    "test": "vitest run",
+    "clean": "rm -rf dist .turbo"
+  },
+  "dependencies": {
+    "@caelestis/shared": "workspace:*",
+    "@iconify-icons/material-symbols": "2.0.13",
+    "@iconify-icons/pixelarticons": "2.0.0",
+    "@iconify-icons/simple-icons": "^2.0.14",
+    "@internationalized/date": "^3.12.4",
+    "bits-ui": "^2.24.1"
+  },
+  "peerDependencies": {
+    "ditherette": "1.0.3",
+    "svelte": "^5.61.0"
+  },
+  "devDependencies": {
+    "@sveltejs/package": "^3.0.3",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "ditherette": "1.0.3",
+    "happy-dom": "^21.0.4",
+    "svelte": "^5.61.0",
+    "svelte-check": "^4.8.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

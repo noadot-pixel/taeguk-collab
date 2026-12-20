@@ -1,0 +1,171 @@
+name = "caelestis-backend"
+main = "src/worker.ts"
+account_id = "492214885e7a580ccc1d141dfdb4dc5f"
+compatibility_date = "2026-08-03"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "caelestis.mia.cx/backend/*"
+zone_name = "mia.cx"
+
+[[routes]]
+pattern = "backend.caelest.is"
+custom_domain = true
+
+[[routes]]
+pattern = "caelest.is/backend"
+zone_name = "caelest.is"
+
+[[routes]]
+pattern = "caelest.is/backend/*"
+zone_name = "caelest.is"
+
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "caelestis-blobs"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "caelestis"
+database_id = "53a57050-6d18-4466-980d-f5e51e416c04"
+migrations_dir = "./migrations"
+
+[[analytics_engine_datasets]]
+binding = "REQUEST_METRICS"
+dataset = "caelestis_request_metrics"
+
+[[durable_objects.bindings]]
+name = "TELEMETRY"
+class_name = "TelemetryShard"
+
+[[durable_objects.bindings]]
+name = "ALARM_WATCHER"
+class_name = "AlarmWatcher"
+
+[[durable_objects.bindings]]
+name = "STATUS_READ_MODEL"
+class_name = "StatusReadModelObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TelemetryShard"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["AlarmWatcher"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["StatusReadModelObject"]
+
+[[durable_objects.bindings]]
+name = "TEMPLATE_BACKFILL"
+class_name = "TemplateBackfillObject"
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["TemplateBackfillObject"]
+
+[[durable_objects.bindings]]
+name = "PRESENCE"
+class_name = "PresenceObject"
+
+[[migrations]]
+tag = "v5"
+new_sqlite_classes = ["PresenceObject"]
+
+[vars]
+SHARD_STRATEGY = "single"
+SERVER_ID = "01a03930-4f7d-7e72-aa07-666380bf60f7"
+SERVER_NAME = "Caelestis"
+SERVER_DESCRIPTION = "The official Caelestis template server"
+# The canvas season this deployment serves. /manifest is season-scoped and ServerInfo carries no
+# season, so a later-season server has to say so here or it answers with season 0's.
+SEASON = "0"
+# Keep every backend surface authenticated. The frontend Worker holds its read token server-side.
+OPEN_ACCESS = "false"
+# Mount the runtime adapter here while keeping the portable Hono app root-relative.
+BASE_PATH = "/backend"
+# The dedicated backend hostname also serves the API without the shared-site prefix.
+ROOT_HOST = "backend.caelest.is"
+# The first production rollout only inventories candidates. Change this only after its logs have
+# been reviewed; `delete` enables fenced physical R2 reclamation.
+TILE_BLOB_GC_MODE = "dry-run"
+
+[observability]
+enabled = true
+
+# The server's own tile mirror: every 6 hours it refetches the tiles templates live on plus a
+# one-tile ring of surroundings, so timelapses keep moving and the frontend viewer has real canvas
+# context even when no userscript user has passed over the area. At 07:37 UTC it queues each
+# published template's share GIF for rendering.
+[triggers]
+crons = ["0 */6 * * *", "37 7 * * *"]
+
+[[queues.producers]]
+binding = "SOCIAL_REFRESH"
+queue = "caelestis-social-refresh"
+
+# One render at a time per isolate: a render can use most of its 128 MB.
+[[queues.consumers]]
+queue = "caelestis-social-refresh"
+max_batch_size = 1
+max_concurrency = 1
+max_retries = 3
+
+# A share GIF decodes up to 4,096 canvas tiles, which takes minutes of CPU, not the default 30 s.
+# In-process API reads still spend D1 and R2 subrequests: up to 1,000 capture tiles × 6 history
+# queries, 2 calls per tile image, and a halved retry pass come to ~25,000, past the 10,000 default.
+[limits]
+cpu_ms = 300000
+subrequests = 50000
+
+# main's backend at staging.caelest.is/backend, deployed by staging.yml on every push to main.
+# Bindings and vars never inherit from the top level, so staging names its own resources. Routes
+# would inherit, so staging replaces them rather than claiming production's.
+[env.staging]
+name = "caelestis-backend-staging"
+routes = [
+  { pattern = "staging.caelest.is/backend", zone_name = "caelest.is" },
+  { pattern = "staging.caelest.is/backend/*", zone_name = "caelest.is" },
+]
+r2_buckets = [{ binding = "BLOBS", bucket_name = "caelestis-blobs-staging" }]
+d1_databases = [
+  { binding = "DB", database_name = "caelestis-staging", database_id = "7be23d31-785a-4129-bc31-2fbbe20fa28b", migrations_dir = "./migrations" },
+]
+analytics_engine_datasets = [
+  { binding = "REQUEST_METRICS", dataset = "caelestis_request_metrics_staging" },
+]
+
+[env.staging.durable_objects]
+bindings = [
+  { name = "TELEMETRY", class_name = "TelemetryShard" },
+  { name = "ALARM_WATCHER", class_name = "AlarmWatcher" },
+  { name = "STATUS_READ_MODEL", class_name = "StatusReadModelObject" },
+  { name = "TEMPLATE_BACKFILL", class_name = "TemplateBackfillObject" },
+  { name = "PRESENCE", class_name = "PresenceObject" },
+]
+
+[env.staging.vars]
+SHARD_STRATEGY = "single"
+SERVER_ID = "01a2327f-f92f-786a-9dd3-9bacaa453522"
+SERVER_NAME = "Caelestis staging"
+SERVER_DESCRIPTION = "Caelestis main, before release"
+SEASON = "0"
+OPEN_ACCESS = "false"
+BASE_PATH = "/backend"
+# Staging has no dedicated backend hostname; the API lives under staging.caelest.is/backend only.
+ROOT_HOST = ""
+TILE_BLOB_GC_MODE = "dry-run"
+
+[[env.staging.queues.producers]]
+binding = "SOCIAL_REFRESH"
+queue = "caelestis-social-refresh-staging"
+
+[[env.staging.queues.consumers]]
+queue = "caelestis-social-refresh-staging"
+max_batch_size = 1
+max_concurrency = 1
+max_retries = 3

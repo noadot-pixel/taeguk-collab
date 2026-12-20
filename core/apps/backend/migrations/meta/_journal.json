@@ -1,0 +1,300 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1786733164750,
+      "tag": "0000_baseline",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1787622751620,
+      "tag": "0001_server-backed-progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1787657574317,
+      "tag": "0002_repair-progress-schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1787848179652,
+      "tag": "0003_timelapse-freeze",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1787848408612,
+      "tag": "0004_finished-templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1788059003736,
+      "tag": "0005_swift_famine",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1788064522191,
+      "tag": "0006_alliance-template-surfaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1788064574299,
+      "tag": "0007_warm_gauntlet",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1788067170619,
+      "tag": "0008_magenta_hemingway",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1788134106241,
+      "tag": "0009_careful_steel_serpent",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1788218876577,
+      "tag": "0009_breezy_red_skull",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1788218900820,
+      "tag": "0010_charming_photon",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1788218931135,
+      "tag": "0011_tearful_young_avengers",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1788473874120,
+      "tag": "0013_handy_gorgon",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1788647070000,
+      "tag": "0014_alarm-observation-revision",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1788768542643,
+      "tag": "0015_painter-telemetry-buckets",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1788782816962,
+      "tag": "0016_work-coordination",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1788895758125,
+      "tag": "0017_template_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1788895849752,
+      "tag": "0018_folder_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1788994235176,
+      "tag": "0019_silly_iron_lad",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1788996768313,
+      "tag": "0020_tidy_micromacro",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1789136408775,
+      "tag": "0021_amazing_blindfold",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1789140288358,
+      "tag": "0022_yielding_vulcan",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1789236199521,
+      "tag": "0023_aspiring_thunderbolts",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1789253210891,
+      "tag": "0024_region-credential-ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1789388815721,
+      "tag": "0025_region-expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1789825143517,
+      "tag": "0026_reservation_expiry_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1789846863719,
+      "tag": "0027_region-deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1789851327049,
+      "tag": "0028_region-deletion-guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1789869318190,
+      "tag": "0029_server_branding",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1790868969090,
+      "tag": "0030_template_authoring",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1791074858875,
+      "tag": "0031_archive_operation",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1791087615067,
+      "tag": "0032_overconfident_micromacro",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1792677472330,
+      "tag": "0033_version_tiles_hash",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1793991180869,
+      "tag": "0034_contributions_template_day",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1793995255191,
+      "tag": "0035_work_regions_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1795814001814,
+      "tag": "0036_event_runner_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1795819974826,
+      "tag": "0037_event_team_tokens",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796043019473,
+      "tag": "0038_presence_bans",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1796046698965,
+      "tag": "0039_account_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1796303234477,
+      "tag": "0040_progress_windows",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1796701655178,
+      "tag": "0041_drop_access_token_team",
+      "breakpoints": true
+    }
+  ]
+}

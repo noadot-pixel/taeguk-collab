@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.check.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "lib": ["ES2024"]
+  },
+  "include": [
+    "src",
+    "tests",
+    "vitest.config.ts",
+    "vitest.d1.config.ts",
+    "vitest.integration.config.ts",
+    "vitest.runtime.config.ts",
+    "vitest.worker.config.ts"
+  ],
+  "exclude": []
+}

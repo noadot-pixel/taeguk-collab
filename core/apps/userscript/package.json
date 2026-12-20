@@ -1,0 +1,34 @@
+{
+  "name": "@caelestis/userscript",
+  "version": "1.18.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node dev-inject.mjs --watch",
+    "build:watch": "node build.mjs --watch",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "clean": "rm -rf dist .turbo",
+    "test": "vitest run",
+    "test:browser": "node browser-tests/run.mjs",
+    "inject": "node dev-inject.mjs",
+    "inject:watch": "node dev-inject.mjs --watch",
+    "browser": "node chromium.mjs",
+    "browser:relaunch": "node chromium.mjs --relaunch"
+  },
+  "dependencies": {
+    "@caelestis/shared": "workspace:*",
+    "@caelestis/ui": "workspace:*",
+    "ditherette": "1.0.3",
+    "polygon-clipping": "0.15.7"
+  },
+  "devDependencies": {
+    "@types/greasemonkey": "^4.0.7",
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.9",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "undici": "8.14.1",
+    "vitest": "^5.1.2"
+  }
+}

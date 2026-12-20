@@ -1,0 +1,351 @@
+import {
+  createWorkClient,
+  isTemplateClaim,
+  isWorkIdentity,
+  type PainterIdentity,
+  sameTemplateSurface,
+  type TemplateSurface,
+  type WorkCollection,
+  workClaimants,
+} from '@caelestis/shared'
+import type { FavouritesModel, TemplateTreeModel } from '@caelestis/ui/elements'
+import { errorText } from '../error-text.js'
+import { isCurrentServerConnection, serverConnectionSignal } from '../server-connections.js'
+import { admittedManifest, manifestRows } from '../server-manifests.js'
+import { serverRequest } from '../server-request.js'
+import { commitState, getState, type ServerConnection } from '../settings.js'
+import { localTemplates } from '../templates/catalog.js'
+import { localTemplateIdOf, localTemplateKey, serverTemplateTreeKey } from '../tree-keys.js'
+import { accountIdentity, loadAccount } from '../wplace-account.js'
+import { showToast } from './notification-host.js'
+import type { TreeTarget } from './tree-context.js'
+
+const workClient = (server: ServerConnection, season: number, surface: TemplateSurface) =>
+  createWorkClient(
+    async (path, init) => {
+      const { response, body } = await serverRequest(server, path, {
+        ...(init?.method === undefined ? {} : { method: init.method }),
+        headers: Object.fromEntries(new Headers(init?.headers)),
+        ...(init?.body == null ? {} : { body: init.body }),
+        limits: 'tree',
+        read: 'json',
+      })
+      return Response.json(body, { status: response.status })
+    },
+    season,
+    surface,
+  )
+
+interface WorkPreview {
+  loaded: boolean
+  readonly signal: AbortSignal
+  revision: string
+  collection: WorkCollection
+  error: string
+  request: number
+}
+const previews = new Map<string, WorkPreview>()
+let identityChecked = false
+let identityRequest: Promise<void> | null = null
+const previewKey = (server: ServerConnection, surface: TemplateSurface): string =>
+  `${server.url}:${server.season}:${surface.kind}:${surface.allianceId}`
+
+/** Aggregate template participants across admitted servers and local storage. Live revisions refresh remote claims. */
+export const workSectionModel = (surface: TemplateSurface, changed: () => void) => {
+  const templates = new Map<string, FavouritesModel>()
+  const errors: string[] = []
+  const identity = accountIdentity()
+  const painterId = identity?.wplaceUserId
+  // The shared account cache bounds requests independently of server work revisions.
+  if (identityRequest === null) {
+    identityRequest = loadAccount().then(() => {
+      identityRequest = null
+      const needsRender = (!identityChecked && identity === null) || accountIdentity() !== identity
+      identityChecked = true
+      if (needsRender) changed()
+    })
+  }
+  if (identityChecked && identity === null)
+    errors.push('Wplace identity unavailable. Sign in, then retry.')
+  let canShowOthers = false
+  for (const server of getState().servers) {
+    const contents = admittedManifest(server, surface)
+    if (server.season === null || contents === null) continue
+    const key = previewKey(server, surface)
+    const signal = serverConnectionSignal(server)
+    const revision = String(contents.workRevision ?? 'unversioned')
+    let preview = previews.get(key)
+    if (preview?.signal !== signal) {
+      preview = {
+        loaded: false,
+        signal,
+        revision: '',
+        collection: { items: [], canPlan: false, canClaim: false },
+        error: '',
+        request: 0,
+      }
+      previews.set(key, preview)
+      signal.addEventListener(
+        'abort',
+        () => {
+          if (previews.get(key)?.signal === signal) previews.delete(key)
+        },
+        { once: true },
+      )
+    }
+    if (preview.revision !== revision) {
+      preview.revision = revision
+      preview.loaded = false
+      const held = preview
+      const request = ++held.request
+      void workClient(server, server.season, surface)
+        .list()
+        .then(
+          (collection) => {
+            if (signal.aborted || held.request !== request) return
+            held.collection = collection
+            held.loaded = true
+            held.error = ''
+            changed()
+          },
+          (error: unknown) => {
+            if (signal.aborted || held.request !== request) return
+            held.error = errorText(error)
+            changed()
+          },
+        )
+    }
+    canShowOthers ||= preview.collection.canPlan
+    if (preview.error) errors.push(`${server.info?.name ?? server.url}: ${preview.error}`)
+    for (const template of manifestRows(server, surface)?.templates ?? []) {
+      const people = new Map<number, PainterIdentity>()
+      for (const item of preview.collection.items) {
+        if (!isTemplateClaim(item) || item.id !== template.id) continue
+        for (const person of workClaimants(item)) people.set(person.wplaceUserId, person)
+      }
+      templates.set(serverTemplateTreeKey(server, template.id), {
+        known: preview.loaded,
+        people: [...people.values()],
+        mine: painterId !== undefined && people.has(painterId),
+        canAssign: preview.collection.canPlan && template.published,
+        canClaim: preview.collection.canClaim && template.published,
+      })
+    }
+  }
+  for (const template of localTemplates()) {
+    if (template.origin !== 'local' || !sameTemplateSurface(template.surface, surface)) continue
+    const people = getState()
+      .localClaims.filter((claim) => claim.templateId === template.id)
+      .map((claim) => claim.claimant)
+    templates.set(localTemplateKey(template.id), {
+      people,
+      mine: people.some((person) => person.wplaceUserId === painterId),
+      canAssign: false,
+      canClaim: true,
+    })
+  }
+  return { templates, canShowOthers, error: errors.join('\n') }
+}
+
+/** Attach the same claim marker to ordinary rows and the flat Favourites projection. */
+export const withTemplateClaims = (
+  tree: TemplateTreeModel,
+  claims: ReturnType<typeof workSectionModel>,
+  showOtherClaims?: boolean,
+): TemplateTreeModel => {
+  const entries = tree.entries.flatMap((entry) => {
+    const participants = claims.templates.get(entry.key)
+    if (
+      showOtherClaims !== undefined &&
+      (entry.type !== 'row' ||
+        participants === undefined ||
+        (!participants.mine &&
+          !(showOtherClaims && participants.canAssign && participants.people.length > 0)))
+    )
+      return []
+    if (entry.type !== 'row' || participants === undefined) return [entry]
+    return [
+      {
+        ...entry,
+        favourites: participants,
+        ...(showOtherClaims === undefined
+          ? {}
+          : { depth: 0, branches: [], parentKey: null, draggable: false }),
+      },
+    ]
+  })
+  return { ...tree, entries }
+}
+
+/** Apply a personal claim or an admin assignment, preserving every other painter's claim. */
+export const claimTemplate = async (
+  target: TreeTarget,
+  changed: () => void,
+  release = false,
+  person?: PainterIdentity,
+): Promise<void> => {
+  await loadAccount()
+  const actor = accountIdentity()
+  if (!isWorkIdentity(actor)) {
+    showToast('Sign in to Wplace before claiming a template.', 'warning')
+    return
+  }
+  const surface = target.surface
+  const server = target.server
+  if (server === null) {
+    const templateId = localTemplateIdOf(target.key)
+    if (templateId === null || person !== undefined) return
+    const known = new Set(
+      localTemplates()
+        .filter((template) => template.origin === 'local')
+        .map((template) => template.id),
+    )
+    if (!known.has(templateId)) return
+    const remaining = getState().localClaims.filter(
+      (claim) =>
+        known.has(claim.templateId) &&
+        !(claim.templateId === templateId && claim.claimant.wplaceUserId === actor.wplaceUserId),
+    )
+    if (
+      !commitState({
+        localClaims: release ? remaining : [...remaining, { templateId, claimant: actor }],
+      })
+    ) {
+      showToast('Could not save the local claim.', 'error')
+      return
+    }
+    changed()
+    return
+  }
+  if (
+    server.season === null ||
+    target.templateId === undefined ||
+    !isCurrentServerConnection(server)
+  )
+    return
+  const signal = serverConnectionSignal(server)
+  const client = workClient(server, server.season, surface)
+  try {
+    // A simultaneous claim changes the revision, not the ability to join the template.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const collection = await client.list()
+      if (signal.aborted) return
+      if (!collection.canClaim || (person !== undefined && !collection.canPlan)) {
+        showToast(
+          person === undefined
+            ? 'A report or admin token is required to claim templates on this server.'
+            : 'An admin token is required to assign claims.',
+          'warning',
+        )
+        return
+      }
+      const item = collection.items.find((candidate) => candidate.id === target.templateId)
+      try {
+        await client.mutate(target.templateId, {
+          action:
+            person === undefined
+              ? release
+                ? 'release-template'
+                : 'claim-template'
+              : release
+                ? 'unassign-template'
+                : 'assign-template',
+          actor,
+          expectedRevision: item?.revision ?? 0,
+          ...(person === undefined ? {} : { claimant: person }),
+        })
+        break
+      } catch (error) {
+        if (!(error instanceof Error && 'status' in error && error.status === 409) || attempt === 2)
+          throw error
+      }
+    }
+    if (signal.aborted) return
+    const preview = previews.get(previewKey(server, surface))
+    if (preview !== undefined) {
+      preview.revision = ''
+      preview.request++
+    }
+    changed()
+  } catch (error) {
+    if (!signal.aborted) showToast(errorText(error), 'error')
+  }
+}
+
+/** Resolve row identity without depending on its folder being expanded. */
+export const changeTemplateClaim = (
+  key: string,
+  surface: TemplateSurface,
+  changed: () => void,
+  release: boolean,
+  person?: PainterIdentity,
+): void => {
+  if (localTemplateIdOf(key) !== null) {
+    void claimTemplate(
+      { key, surface, server: null, nodeId: null, name: '' },
+      changed,
+      release,
+      person,
+    )
+    return
+  }
+  for (const server of getState().servers) {
+    const template = manifestRows(server, surface)?.templates.find(
+      (candidate) => serverTemplateTreeKey(server, candidate.id) === key,
+    )
+    if (template === undefined) continue
+    void claimTemplate(
+      {
+        key,
+        surface,
+        server,
+        nodeId: template.nodeId,
+        name: template.name,
+        templateId: template.id,
+      },
+      changed,
+      release,
+      person,
+    )
+    return
+  }
+}
+
+/** Use the last admitted claims to label the template's context action. */
+export const hasOwnTemplateClaim = (target: TreeTarget): boolean => {
+  const painterId = accountIdentity()?.wplaceUserId
+  if (target.server === null)
+    return getState().localClaims.some(
+      (claim) =>
+        localTemplateKey(claim.templateId) === target.key &&
+        claim.claimant.wplaceUserId === painterId,
+    )
+  return (
+    previews
+      .get(previewKey(target.server, target.surface))
+      ?.collection.items.some(
+        (item) =>
+          isTemplateClaim(item) &&
+          item.id === target.templateId &&
+          workClaimants(item).some((person) => person.wplaceUserId === painterId),
+      ) ?? false
+  )
+}
+
+/** Hide claims on connections whose authoritative capability is read-only. */
+export const canClaimTemplate = (target: TreeTarget): boolean =>
+  target.server === null ||
+  (previews.get(previewKey(target.server, target.surface))?.collection.canClaim ?? true)
+
+/** Explicitly retry failed claim loads and the current Wplace identity without polling. */
+export const retryTemplateClaims = (surface: TemplateSurface, changed: () => void): void => {
+  for (const server of getState().servers) {
+    const preview = previews.get(previewKey(server, surface))
+    if (preview?.error) {
+      preview.revision = ''
+      preview.request++
+    }
+  }
+  void loadAccount(0).then(changed)
+  changed()
+}

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "tui",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "env": [
+        "CAELESTIS_TARGET",
+        "CAELESTIS_BUILD_ID",
+        "CAELESTIS_BASE_PATH",
+        "CAELESTIS_SITE_URL",
+        "VITE_CAELESTIS_SERVER"
+      ],
+      "outputs": [
+        "dist/**",
+        "build/**",
+        ".svelte-kit/cloudflare/**",
+        ".wrangler/deploy/config.json",
+        ".svelte-kit/output/server/**"
+      ]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    },
+    "check": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "@caelestis/userscript#test": {
+      "dependsOn": ["^build", "@caelestis/backend#build"]
+    },
+    "@caelestis/userscript#check": {
+      "dependsOn": ["^build", "@caelestis/backend#build"]
+    },
+    "clean": {
+      "cache": false
+    }
+  }
+}
