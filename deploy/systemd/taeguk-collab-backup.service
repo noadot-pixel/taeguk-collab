@@ -1,0 +1,10 @@
+[Unit]
+Description=taeguk-collab backup (backend DB, bot DB, objects)
+After=docker.service
+
+[Service]
+Type=oneshot
+# 저장소를 다른 위치에 받았다면 아래 두 경로를 고치세요.
+WorkingDirectory=%h/taeguk-collab
+ExecStart=%h/taeguk-collab/scripts/backup.sh
+Nice=10

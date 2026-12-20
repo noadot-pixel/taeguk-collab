@@ -1,0 +1,106 @@
+# 공동 작업 서버 + 인증 봇. 설정은 같은 폴더의 .env (.env.example 참고).
+#   docker compose build && docker compose up -d
+# 봇은 COMPOSE_PROFILES=bot 일 때만 뜬다(디스코드 봇 토큰을 넣은 뒤 켜기).
+name: taeguk-collab
+
+x-runtime: &runtime
+  restart: unless-stopped
+  stop_grace_period: 35s
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+
+# 백엔드와 프론트엔드 이미지는 같은 빌드 단계를 공유한다. 유저스크립트가 그 단계에서
+# 이 서버 주소를 설치·업데이트 주소로 박아 넣고 빌드되므로 ORIGIN이 바뀌면 다시 빌드해야 한다.
+x-core-build: &core-build
+  context: ./core
+  args:
+    CAELESTIS_BUILD_ID: ${BUILD_ID:-local}
+    USERSCRIPT_INSTALLER_URL: ${ORIGIN:?Set ORIGIN in .env}/install/userscript.user.js
+    USERSCRIPT_NAME: ${USERSCRIPT_NAME:-Caelestis}
+    VITE_SOURCE_URL: ${SOURCE_URL:-}
+
+services:
+  backend:
+    <<: *runtime
+    build:
+      <<: *core-build
+      target: backend
+    image: taeguk-collab-backend:${BUILD_ID:-local}
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN in .env}
+      CAELESTIS_READ_TOKEN: ${CAELESTIS_READ_TOKEN:?Set CAELESTIS_READ_TOKEN in .env}
+      SERVER_NAME: ${SERVER_NAME:-Caelestis}
+      SEASON: ${SEASON:-0}
+      HOST: 0.0.0.0
+      PORT: '3000'
+      DATA_DIRECTORY: /data
+      DB_ADAPTER: sqlite
+      OBJECT_STORAGE: filesystem
+      OBJECT_DIRECTORY: /objects
+      REPLICAS: '1'
+      # 봇이 확인한 wplace 계정에 묶인 토큰만 작업자로 접속 가능(core/.../auth/painter-binding.ts).
+      REQUIRE_PAINTER_BINDING: 'true'
+      # 기기·IP 기반 "연결 계정" 기록은 끈다(설계안 v3 5장).
+      ACCOUNT_SIGHTINGS: 'false'
+    volumes:
+      - data:/data
+      - objects:/objects
+
+  frontend:
+    <<: *runtime
+    build:
+      <<: *core-build
+      target: frontend
+    image: taeguk-collab-frontend:${BUILD_ID:-local}
+    environment:
+      CAELESTIS_SERVER: http://backend:3000/backend
+      CAELESTIS_READ_TOKEN: ${CAELESTIS_READ_TOKEN:?Set CAELESTIS_READ_TOKEN in .env}
+      OBJECT_STORAGE: filesystem
+      OBJECT_DIRECTORY: /objects
+      HOST: 0.0.0.0
+      PORT: '3000'
+      ORIGIN: ${ORIGIN:?Set ORIGIN in .env}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-3000}:3000'
+    volumes:
+      - objects:/objects
+
+  # 필수 값(DISCORD_TOKEN, GUILD_ID, REVIEW_CHANNEL_ID)이 비어 있으면 봇이 안내 메시지를 남기고 멈춘다.
+  bot:
+    profiles: [bot]
+    build: ./bot
+    image: taeguk-collab-bot:${BUILD_ID:-local}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN:-}
+      GUILD_ID: ${GUILD_ID:-}
+      REVIEW_CHANNEL_ID: ${REVIEW_CHANNEL_ID:-}
+      LOG_CHANNEL_ID: ${LOG_CHANNEL_ID:-}
+      MEMBER_ROLE_ID: ${MEMBER_ROLE_ID:-}
+      ADMIN_ROLE_ID: ${ADMIN_ROLE_ID:-}
+      REVOKE_ON_ROLE_LOSS: ${REVOKE_ON_ROLE_LOSS:-true}
+      AUDIT_KEEP_DAYS: ${AUDIT_KEEP_DAYS:-30}
+      SERVICE_NAME: ${SERVER_NAME:-공동 작업}
+      PUBLIC_ORIGIN: ${ORIGIN:?Set ORIGIN in .env}
+      CAELESTIS_API: http://backend:3000/backend
+      CAELESTIS_ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN in .env}
+      DB_PATH: /data/bot.sqlite
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - botdata:/data
+
+volumes:
+  data:
+  objects:
+  botdata:
