@@ -58,8 +58,8 @@ const resources = development
       .map(({ name, url }) => `// @resource     ${name} ${url}\n`)
       .join('')
 const metadata = `// ==UserScript==
-// @name         Caelestis
-// @namespace    https://github.com/mia-riezebos/wplace-template-server
+// @name         ${process.env.USERSCRIPT_NAME || 'Caelestis'}
+// @namespace    ${process.env.USERSCRIPT_NAMESPACE || 'https://github.com/mia-riezebos/wplace-template-server'}
 // @version      ${pkg.version}
 // @description  Shared pixel-art templates for wplace.live, overlaid from one or more alliance servers
 // @author       mia-riezebos

@@ -25,8 +25,13 @@ import '../app.css'
 import type { LayoutProps } from './$types'
 
 const REPO_URL = 'https://github.com/mia-cx/Caelestis'
-/** Caelestis's own site, which offers the extension for each browser and the userscript. */
-const INSTALL_URL = 'https://caelest.is'
+/**
+ * taeguk-collab: the userscript this deployment builds and serves itself (see core/Dockerfile),
+ * instead of Caelestis's own site.
+ */
+const INSTALL_URL = '/install/userscript.user.js'
+/** taeguk-collab: where this deployment publishes its modified source (MCX License §3.1–3.2). */
+const SOURCE_URL = (import.meta.env.VITE_SOURCE_URL as string | undefined) ?? ''
 
 let { children, data }: LayoutProps = $props()
 
@@ -126,10 +131,10 @@ const toggleTheme = (): void => {
         target="_blank"
         rel="noreferrer"
         class="btn btn-sm btn-outline gap-1.5 rounded-lg"
-        title="Get the Caelestis extension or userscript"
+        title="Install this server's userscript"
       >
         <Icon name="extension" class="size-4.5" />
-        <span class="max-sm:hidden">Install Caelestis</span>
+        <span class="max-sm:hidden">Install userscript</span>
       </a>
 
       <button class="btn btn-sm btn-ghost btn-circle" onclick={toggleTheme} aria-label="toggle theme">
@@ -159,7 +164,13 @@ const toggleTheme = (): void => {
         {#if app.isAdmin}
           <a href={resolve('/admin/accounts')} class="link link-hover">linked accounts</a>
         {/if}
-        <a href={REPO_URL} target="_blank" rel="noreferrer" class="link link-hover">source on GitHub</a>
+        {#if SOURCE_URL !== ''}
+          <a href={SOURCE_URL} target="_blank" rel="noreferrer" class="link link-hover">source</a>
+        {/if}
+        <!-- MCX License §3.6: attribution to the original Caelestis contributors. -->
+        <a href={REPO_URL} target="_blank" rel="noreferrer" class="link link-hover">
+          Built on Caelestis © 2026 Mia Riezebos and contributors (MCX License)
+        </a>
       </span>
     </div>
   </footer>

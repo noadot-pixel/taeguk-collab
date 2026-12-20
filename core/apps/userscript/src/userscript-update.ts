@@ -19,6 +19,8 @@ const createUserscriptUpdateCheck = (): (() => Promise<void>) => {
 
   return async (): Promise<void> => {
     try {
+      // taeguk-collab: builds without a release API URL skip the check entirely.
+      if (__CAELESTIS_RELEASE__.latestReleaseApiUrl === '') return
       if (running === null || !getState().notifyUpdates) return
       const response = await fetch(__CAELESTIS_RELEASE__.latestReleaseApiUrl, {
         headers: { accept: 'application/vnd.github+json' },

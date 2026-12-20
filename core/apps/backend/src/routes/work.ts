@@ -12,6 +12,7 @@ import { RegionClaimRequest } from '@caelestis/wire-schema'
 import { Schema } from 'effect'
 import { Hono } from 'hono'
 import { requireScope } from '../auth/middleware.js'
+import { painterBindingError } from '../auth/painter-binding.js'
 import type { BackendRuntime } from '../runtime/backend-runtime.js'
 import { runBackendHttp } from '../runtime/hono.js'
 import { deleteRegion, listRegions, putRegion } from '../work/regions.js'
@@ -123,6 +124,9 @@ export const createWorkRoutes = (runtime: BackendRuntime, { claims }: { claims: 
     } catch {
       return c.json({ error: 'Invalid region request' }, 400)
     }
+    // taeguk-collab: a bound token may only claim as its own Wplace account.
+    const claimError = painterBindingError(c.get('caller'), request.actor.wplaceUserId)
+    if (claimError !== null) return c.json({ error: claimError }, 403)
     return runBackendHttp(
       c,
       runtime,
@@ -145,6 +149,8 @@ export const createWorkRoutes = (runtime: BackendRuntime, { claims }: { claims: 
       return c.json({ error: 'Invalid painter identity' }, 400)
     if ('withdraw' in body && typeof body.withdraw !== 'boolean')
       return c.json({ error: 'Invalid withdrawal flag' }, 400)
+    const releaseError = painterBindingError(c.get('caller'), body.actor.wplaceUserId)
+    if (releaseError !== null) return c.json({ error: releaseError }, 403)
     return runBackendHttp(
       c,
       runtime,
@@ -202,6 +208,8 @@ export const createWorkRoutes = (runtime: BackendRuntime, { claims }: { claims: 
     if ('error' in read) return c.json({ error: read.error }, read.status)
     const mutation = parseMutation(read.body)
     if (mutation === null) return c.json({ error: 'Invalid work action, identity, or fields' }, 400)
+    const actorError = painterBindingError(c.get('caller'), mutation.actor.wplaceUserId)
+    if (actorError !== null) return c.json({ error: actorError }, 403)
     return runBackendHttp(
       c,
       runtime,

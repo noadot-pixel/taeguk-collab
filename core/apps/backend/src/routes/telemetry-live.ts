@@ -17,6 +17,7 @@ import {
   type Caller,
   requireScopeEffect,
 } from '../auth/middleware.js'
+import { painterBindingError } from '../auth/painter-binding.js'
 import { hashToken } from '../auth/tokens.js'
 import { normalizeMetricClientIdentity } from '../metrics/request-metrics.js'
 import { accountSightings } from '../moderation/sighting.js'
@@ -30,6 +31,11 @@ import { runBackendHttp } from '../runtime/hono.js'
 import { parseSurface } from './params.js'
 
 const LIVE_PROTOCOLS = [LIVE_PROTOCOL_V2, LIVE_PROTOCOL_V1] as const
+
+/** taeguk-collab: see the sighting call below. */
+const sightingsEnabled = (): boolean =>
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+    ?.ACCOUNT_SIGHTINGS === 'true'
 
 /** The protocol a websocket asked for and the credential it carries, or null when malformed. */
 const liveAuthorization = (
@@ -154,6 +160,9 @@ export const createTelemetryLiveRoutes = (
       }
       if (surface === null || !isWorkIdentity(painter))
         return c.json({ error: 'invalid drawing surface or painter identity' }, 400)
+      // taeguk-collab: a bound token may only appear as its own Wplace account.
+      const bindingError = painterBindingError(caller, painter.wplaceUserId)
+      if (bindingError !== null) return c.json({ error: bindingError }, 403)
       const clientHash = await clientHashOf(c, caller)
       if (clientHash === null) return c.json({ error: INVALID_CLIENT_ID }, 400)
       const browserHash = await hashToken(`browser\u0000${c.req.query('clientId')}`)
@@ -181,7 +190,9 @@ export const createTelemetryLiveRoutes = (
         c.req.raw,
       )
       // Only admitted sessions count, and moderation never holds up the handshake.
-      if (response.status < ADMISSION_REFUSED)
+      // taeguk-collab: device/IP sightings ("linked accounts") stay off unless
+      // ACCOUNT_SIGHTINGS=true; accounts are tied to people by the Discord bot instead.
+      if (sightingsEnabled() && response.status < ADMISSION_REFUSED)
         afterResponse(
           c,
           recordSighting(

@@ -1,5 +1,5 @@
 import { millis, PRESENCE_PROTOCOL_V1 } from '@caelestis/shared'
-import { expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { hashToken } from '../src/auth/tokens.js'
 import { openMemoryStores } from '../src/node/memory-stores.js'
@@ -7,6 +7,14 @@ import type { SqlStore } from '../src/ports/sql-store.js'
 import { noPresence, type PresenceConnection } from '../src/presence/port.js'
 import { makeBackendContext } from '../src/runtime/backend-runtime.js'
 import { adminToken } from './support/backend.js'
+
+// taeguk-collab: sightings are off unless ACCOUNT_SIGHTINGS=true; these tests cover them on.
+beforeAll(() => {
+  process.env.ACCOUNT_SIGHTINGS = 'true'
+})
+afterAll(() => {
+  delete process.env.ACCOUNT_SIGHTINGS
+})
 
 const READ_TOKEN = 'READ-TEST-TOKEN'
 const CHROME =

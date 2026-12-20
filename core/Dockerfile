@@ -10,6 +10,8 @@ COPY packages/social/package.json packages/social/package.json
 COPY packages/storage/package.json packages/storage/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/wire-schema/package.json packages/wire-schema/package.json
+# taeguk-collab: the userscript is built here and served by this deployment's frontend.
+COPY apps/userscript/package.json apps/userscript/package.json
 RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY apps/backend apps/backend
 COPY apps/frontend apps/frontend
@@ -18,8 +20,22 @@ COPY packages/social packages/social
 COPY packages/storage packages/storage
 COPY packages/ui packages/ui
 COPY packages/wire-schema packages/wire-schema
+COPY apps/userscript apps/userscript
 ARG CAELESTIS_BUILD_ID=development
 ENV CAELESTIS_BUILD_ID=$CAELESTIS_BUILD_ID CAELESTIS_TARGET=node
+# taeguk-collab: build this deployment's userscript first and ship it as a static file of the
+# frontend, so members install and update from this server rather than from upstream releases.
+ARG USERSCRIPT_INSTALLER_URL=
+ARG USERSCRIPT_NAME=Caelestis
+ARG USERSCRIPT_NAMESPACE=
+ARG VITE_SOURCE_URL=
+RUN test -n "$USERSCRIPT_INSTALLER_URL" || { echo "USERSCRIPT_INSTALLER_URL build arg is required" >&2; exit 1; }
+RUN USERSCRIPT_INSTALLER_URL="$USERSCRIPT_INSTALLER_URL" USERSCRIPT_NAME="$USERSCRIPT_NAME" \
+      USERSCRIPT_NAMESPACE="${USERSCRIPT_NAMESPACE:-$USERSCRIPT_INSTALLER_URL}" \
+      pnpm --filter @caelestis/userscript... build \
+    && mkdir -p apps/frontend/static/install \
+    && cp apps/userscript/dist/wplace-template-server.user.js apps/frontend/static/install/userscript.user.js
+ENV VITE_SOURCE_URL=$VITE_SOURCE_URL
 RUN pnpm --filter @caelestis/backend... --filter @caelestis/frontend... build
 RUN pnpm --filter @caelestis/backend deploy --prod --legacy /output/apps/backend
 RUN pnpm --filter @caelestis/frontend deploy --prod --legacy /output/apps/frontend
